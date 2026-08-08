@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ホロドリの★5アクティブスキル周期・重複・無発動区間・頻度ボード配分を可視化／最適化する非公式βツール。">
+<meta name="theme-color" content="#07101e">
+<meta property="og:title" content="ホロドリ ★5アクティブ周期チェッカー β">
+<meta property="og:description" content="アクティブスキル周期・重複・無発動区間・頻度ボード配分を可視化／最適化。">
+<meta property="og:type" content="website">
+<title>ホロドリ ★5アクティブ周期チェッカー β</title>
+<style>
+:root{--bg:#07101e;--panel:#111a2c;--panel2:#172238;--line:#33415e;--text:#eef4ff;--muted:#a7b4d1;--blue:#38bdf8;--red:#fb7185;--gold:#fde68a}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#07101e,#0b1526);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+.wrap{max-width:1220px;margin:auto;padding:18px}h1{margin:0;font-size:clamp(24px,4vw,38px)}.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{padding:6px 10px;border-radius:999px;background:#17334a;color:#c7efff;font-size:12px}.sub,.small{color:var(--muted);line-height:1.6}
+.notice{padding:12px 14px;margin:14px 0;background:#112034;border:1px solid #365171;border-radius:12px;line-height:1.65}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(205px,1fr));gap:10px}.card{padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.card h3{margin:0 0 8px;font-size:15px}label{display:block;margin-top:8px;font-size:11px;color:var(--muted)}
+select,input{width:100%;padding:8px 9px;margin-top:4px;border-radius:8px;border:1px solid #40506f;background:#0c1424;color:var(--text)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:7px}.auto{background:#111e33}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:16px 0}.controls>div{min-width:145px}
+button{padding:10px 14px;border:0;border-radius:9px;background:var(--blue);color:#052335;font-weight:700;cursor:pointer}.secondary{background:#263754;color:#eef4ff}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}.metric{padding:11px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.metric b{display:block;font-size:20px}
+.timelinebox{overflow-x:auto;border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--panel)}.timeline{min-width:850px}
+.axis{height:26px;margin-left:155px;position:relative;border-bottom:1px solid var(--line)}.tick{position:absolute;bottom:0;transform:translateX(-50%);font-size:10px;color:var(--muted)}
+.trow{display:grid;grid-template-columns:145px 1fr;gap:10px;align-items:center;margin:9px 0}.tlabel{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:33px;background:#0a1322;border:1px solid #283750;border-radius:8px;position:relative;overflow:hidden}
+.seg{position:absolute;top:5px;height:21px;border-radius:5px}.visible{background:linear-gradient(90deg,#38bdf8,#60a5fa)}.hidden{top:8px;height:15px;border:1px dashed var(--red);background:repeating-linear-gradient(45deg,#4c1d2b,#4c1d2b 5px,#a2364f 5px,#a2364f 9px)}
+.trigger{position:absolute;top:0;width:1px;height:100%;background:rgba(255,255,255,.78)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:9px;font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--panel);margin-top:14px}th,td{padding:8px;border-bottom:1px solid #2c3953;font-size:11px;text-align:left}th{background:var(--panel2)}
+@media(max-width:980px){.grid{grid-template-columns:1fr 1fr}.summary{grid-template-columns:1fr 1fr}}@media(max-width:580px){.grid{grid-template-columns:1fr}.wrap{padding:10px}}
+
+.gap{position:absolute;top:0;height:100%;background:rgba(253,224,71,.16);border-left:1px solid rgba(253,224,71,.75);border-right:1px solid rgba(253,224,71,.75);z-index:0}
+.gap-label{position:absolute;top:1px;font-size:9px;color:#fde68a;white-space:nowrap;transform:translateX(2px);z-index:2}
+
+.optimizer{margin-top:18px;padding:14px;background:#10192c;border:1px solid var(--line);border-radius:14px}
+.optgrid{display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:10px;margin:10px 0}
+.opt-table-wrap{overflow-x:auto}
+.opt-best{background:#14243b}
+.pill{display:inline-block;padding:3px 7px;border-radius:999px;background:#20324d;color:#d9ecff;font-size:10px}
+@media(max-width:700px){.optgrid{grid-template-columns:1fr}}
+
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.compare-card{background:#0d1728;border:1px solid var(--line);border-radius:12px;padding:12px}
+.compare-card h3{margin:0 0 8px;font-size:15px}
+.delta-good{color:#86efac;font-weight:700}
+.delta-bad{color:#fda4af;font-weight:700}
+.delta-flat{color:#cbd5e1;font-weight:700}
+@media(max-width:700px){.compare-grid{grid-template-columns:1fr}}
+
+.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.status-card{padding:12px;border-radius:12px;border:1px solid var(--line);background:#0f192b}
+.status-card.confirmed{border-left:4px solid #86efac}
+.status-card.hypothesis{border-left:4px solid #fde68a}
+.status-card h3{margin:0 0 6px;font-size:15px}
+.status-list{margin:0;padding-left:18px;color:var(--muted);font-size:12px;line-height:1.65}
+.beta-note{padding:10px 12px;background:#141b2b;border:1px dashed #64748b;border-radius:10px;color:#cbd5e1;font-size:12px;line-height:1.6}
+.mobile-sticky{display:none}
+@media(max-width:700px){
+  .status-grid{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr!important}
+  .card{padding:10px}
+  .card h3{font-size:14px}
+  select,input{padding:10px 11px;font-size:16px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .controls>div{min-width:0}
+  .controls button{width:100%}
+  .summary{grid-template-columns:1fr 1fr}
+  .optimizer{padding:11px}
+  .optgrid{grid-template-columns:1fr}
+  #optLimits{grid-template-columns:1fr 1fr!important}
+  table{min-width:760px}
+  .timelinebox{padding:9px}
+  .mobile-sticky{
+    display:flex;position:sticky;bottom:8px;z-index:50;gap:8px;
+    background:rgba(8,17,31,.94);
+    padding:8px;border:1px solid var(--line);border-radius:12px;margin-top:12px
+  }
+  .mobile-sticky button{flex:1}
+}
+
+
+.public-nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.public-nav button{padding:8px 11px}
+.public-footer{margin:24px 0 8px;padding:14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.7}
+.public-footer b{color:var(--text)}
+details.method{margin:12px 0;background:#0d1728;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+details.method summary{cursor:pointer;font-weight:700}
+details.method .small{margin-top:8px}
+@media(max-width:700px){.public-nav{display:grid;grid-template-columns:1fr 1fr}.public-nav button{width:100%}}
+
+.report-btn{background:#7c3aed;border-color:#8b5cf6}
+.report-btn:hover{filter:brightness(1.08)}
+</style></head>
+<body><div class="wrap">
+<div class="top"><h1>ホロドリ ★5アクティブ周期チェッカー β</h1><span class="badge" id="dbCount"></span></div>
+<div class="public-nav">
+  <button class="secondary" onclick="document.getElementById('members')?.scrollIntoView({behavior:'smooth'})">編成入力</button>
+  <button class="secondary" onclick="document.getElementById('optimizerPanel')?.scrollIntoView({behavior:'smooth'})">最適化</button>
+  <button class="secondary" onclick="document.getElementById('methodNotes')?.scrollIntoView({behavior:'smooth'})">仕様・注意</button>
+  <button class="secondary" onclick="document.getElementById('feedback')?.scrollIntoView({behavior:'smooth'})">報告方法</button>
+  <button class="report-btn" onclick="window.open('https://github.com/r-asobi/holodori-skill-cycle-beta/issues/new','_blank')">不具合・データ修正を報告</button>
+</div>
+
+<div class="sub">★5限定DB。キャラ名は期生・グループ別に整理。選択すると、そのホロメンの★5カードだけに絞り込み、周期・確率・持続を自動入力します。</div>
+
+<div class="status-grid">
+  <div class="status-card confirmed">
+    <h3>確認済みとして扱う情報</h3>
+    <ul class="status-list">
+      <li>カードごとの基礎周期・発動確率区分・持続時間</li>
+      <li>ボード1マスあたり「発動頻度4.0%アップ」という表記</li>
+      <li>カード選択による自動入力</li>
+    </ul>
+  </div>
+  <div class="status-card hypothesis">
+    <h3>実測仮説として扱う仕様</h3>
+    <ul class="status-list">
+      <li>頻度4.0%アップ → 実周期＝基礎周期÷(1＋頻度UP率)</li>
+      <li>スキル重複時は発動順に関係なく左側の枠を優先</li>
+      <li>右側スキルは裏で持続時間を消費し、残りがあれば再表示</li>
+    </ul>
+  </div>
+</div>
+<div class="beta-note">
+  <b>公開β：</b> 実測ベースの非公式ツールです。挙動やカード情報に違いがあれば、報告をもとに修正していく前提です。
+</div>
+<div class="notice">
+<b>DB基準：</b>2026年8月7日時点で確認できる★5カード61枚。<br>
+スコア倍率はまだ計算せず、アクティブの周期・確率区分・持続時間と、ボードの発動頻度UP／発動確率UPだけ扱います。<br>
+重複中は現在の実測仮説どおり、<b>発動順に関係なく左側の枠を優先</b>します。
+</div>
+<div id="members" class="grid"></div>
+<div class="controls">
+<div><label>曲時間（秒）<input id="songLen" type="number" value="120" min="10"></label></div>
+<div><label>頻度UP 1マス（％）<input id="perNode" type="number" value="4" min="0" step="0.1"></label></div>
+<div><label>計算刻み（秒）<input id="step" type="number" value="0.05" min="0.01" step="0.01"></label></div>
+<button onclick="render()">再計算</button><button class="secondary" onclick="loadExample()">例の5人を読込</button>
+</div>
+<div id="summary" class="summary"></div>
+<div class="timelinebox"><div id="timeline" class="timeline"></div><div class="legend"><span>青＝表で有効</span><span>赤斜線＝重複で隠れ</span><span style="color:#fde68a">黄帯＝誰も発動していない時間</span><span>白線＝発動タイミング</span></div></div>
+<table><thead><tr><th>順</th><th>カード</th><th>基礎周期</th><th>頻度UP</th><th>実周期</th><th>確率</th><th>確率UP</th><th>持続</th><th>表</th><th>隠れ</th></tr></thead><tbody id="result"></tbody></table>
+
+
+<details class="method" id="methodNotes">
+  <summary>仕様・注意（公開β）</summary>
+  <div class="small">
+    このツールは公式ツールではありません。周期計算や重複処理には実測から置いた仮説を含みます。
+    特に「頻度4.0%アップ」の周期換算、重複時の左側優先、右側スキルの持続消費は検証継続中です。
+    また、発動確率の正確な内部％は不明なため、通常の周期シミュレーションには確率を入れていません。
+  </div>
+</details>
+<div class="beta-note" style="margin-top:14px;border-color:#facc15">
+  <b>発動確率について：</b>
+  現時点では「高・中・低」それぞれの正確な内部発動率は不明です。
+  そのため通常の周期シミュレーションでは確率を計算に入れず、
+  「発動確率区分を重視」を選んだ場合のみ、高=3・中=2・低=1の相対評価を使います。
+</div>
+<div class="optimizer" id="optimizerPanel">
+  <h2 style="margin:0 0 6px;font-size:20px">頻度ボード最適化</h2>
+  <div class="small">5人合計で使える頻度ボード総数を上限に、各ホロメンへの配分を0枚から総当たりします。現在の入力枚数は最適化の初期値には使いません。性能が悪化するなら、上限まで使い切らない案も候補になります。</div>
+  <div class="optgrid">
+    <div><label>最大使えるボード総数<input id="optBudget" type="number" min="0" step="1" value="3"></label></div>
+    <div><label>評価基準
+      <select id="optMetric">
+        <option value="gapTotal">無発動時間を最小化</option>
+        <option value="longestGap">最長無発動を最小化</option>
+        <option value="hidden">重複ロスを最小化</option>
+        <option value="probPriority">発動確率区分を重視</option>
+      </select>
+    </label></div>
+    <div><label>表示件数<input id="optTopN" type="number" min="3" max="100" step="1" value="10"></label></div>
+  </div>
+  <div id="optLimits" class="grid" style="grid-template-columns:repeat(5,minmax(150px,1fr));margin-top:8px"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+    <button onclick="optimizeBoards()">最適化する</button>
+    <button class="secondary" onclick="applyBestOptimization()">1位案を反映</button>
+  </div>
+  <div id="optSummary" class="small" style="margin-top:10px"></div>
+<div id="comparePanel" class="compare-grid" style="display:none">
+  <div class="compare-card"><h3>現在の配分</h3><div id="compareCurrent"></div></div>
+  <div class="compare-card"><h3>最適配分</h3><div id="compareBest"></div></div>
+</div>
+
+  <div class="opt-table-wrap">
+    <table>
+      <thead><tr><th>順位</th><th>最適配分</th><th>使用総数</th><th>無発動時間</th><th>最長空白</th><th>重複ロス</th><th>有効時間</th><th>区分重視スコア</th></tr></thead>
+      <tbody id="optResult"></tbody>
+    </table>
+  </div>
+</div>
+
+<p class="small">計算式：実周期＝基礎周期÷(1＋頻度UP率)。「低・中・高」の具体的な内部発動率は未判明のため、確率UPは記録のみです。</p>
+
+<div class="mobile-sticky">
+  <button onclick="render()">再計算</button>
+  <button class="secondary" onclick="document.getElementById('optimizerPanel')?.scrollIntoView({behavior:'smooth'})">最適化へ</button>
+</div>
+</div>
+<script>
+const DB=[{"char": "轟はじめ", "rarity": "★5", "card": "ガーリー番長のお裾分け", "cycle": 26, "prob": "高", "duration": 9}, {"char": "儒烏風亭らでん", "rarity": "★5", "card": "叡智を灯し、アートに導く", "cycle": 22, "prob": "高", "duration": 8}, {"char": "一条莉々華", "rarity": "★5", "card": "深夜にひと息、CEOの限界飯", "cycle": 30, "prob": "高", "duration": 11}, {"char": "音乃瀬奏", "rarity": "★5", "card": "パレードで笑顔をお届け", "cycle": 27, "prob": "高", "duration": 12}, {"char": "モココ・アビスガード", "rarity": "★5", "card": "のほほんドーナツパーティー♪", "cycle": 25, "prob": "高", "duration": 8}, {"char": "フワワ・アビスガード", "rarity": "★5", "card": "ほのぼのドーナツパーティー♪", "cycle": 20, "prob": "中", "duration": 8}, {"char": "ネリッサ・レイヴンクロフト", "rarity": "★5", "card": "歌に揺らめくノクターン", "cycle": 15, "prob": "中", "duration": 7}, {"char": "古石ビジュー", "rarity": "★5", "card": "キラッキラCrystal place", "cycle": 27, "prob": "中", "duration": 9}, {"char": "シオリ・ノヴェラ", "rarity": "★5", "card": "書庫ではぐくむ探究心", "cycle": 32, "prob": "高", "duration": 11}, {"char": "ハコス・ベールズ", "rarity": "★5", "card": "Chaotic Powerful Rat", "cycle": 25, "prob": "高", "duration": 11}, {"char": "オーロ・クロニー", "rarity": "★5", "card": "典獄ささやくClock Tower", "cycle": 33, "prob": "高", "duration": 12}, {"char": "IRyS", "rarity": "★5", "card": "nephilim sonority", "cycle": 25, "prob": "中", "duration": 11}, {"char": "一伊那尓栖", "rarity": "★5", "card": "ぽかぽかチャージなひととき", "cycle": 32, "prob": "高", "duration": 14}, {"char": "小鳥遊キアラ", "rarity": "★5", "card": "Lovely Phoenixダイナー", "cycle": 23, "prob": "高", "duration": 8}, {"char": "森カリオペ", "rarity": "★5", "card": "Reaper’s death flow", "cycle": 33, "prob": "高", "duration": 11}, {"char": "こぼ・かなえる", "rarity": "★5", "card": "あめ上がりの雨喜雨喜シャーマン", "cycle": 15, "prob": "中", "duration": 6}, {"char": "カエラ・コヴァルスキア", "rarity": "★5", "card": "こころ強きは鍛冶場で研ぐ", "cycle": 19, "prob": "中", "duration": 7}, {"char": "ベスティア・ゼータ", "rarity": "★5", "card": "陽だまりとネコと構成員", "cycle": 25, "prob": "高", "duration": 11}, {"char": "パヴォリア・レイネ", "rarity": "★5", "card": "おすまし孔雀と嗜む一杯", "cycle": 29, "prob": "高", "duration": 10}, {"char": "アーニャ・メルフィッサ", "rarity": "★5", "card": "ソファに沈んでまったりゲーム", "cycle": 24, "prob": "中", "duration": 10}, {"char": "クレイジー・オリー", "rarity": "★5", "card": "Z nonstop talker", "cycle": 25, "prob": "中", "duration": 10}, {"char": "アイラニ・イオフィフティーン", "rarity": "★5", "card": "陽光射すCosmos Palette", "cycle": 17, "prob": "中", "duration": 6}, {"char": "ムーナ・ホシノヴァ", "rarity": "★5", "card": "Lunar Songstress", "cycle": 30, "prob": "高", "duration": 11}, {"char": "アユンダ・リス", "rarity": "★5", "card": "いたずらたくらむ木漏れ日の森", "cycle": 34, "prob": "高", "duration": 15}, {"char": "風真いろは", "rarity": "★5", "card": "ちくりんジャキン！と一刀両断", "cycle": 30, "prob": "高", "duration": 11}, {"char": "博衣こより", "rarity": "★5", "card": "助手くんの心を鷲掴みライブ！", "cycle": 23, "prob": "高", "duration": 8}, {"char": "鷹嶺ルイ", "rarity": "★5", "card": "組織支える超敏腕幹部", "cycle": 21, "prob": "中", "duration": 8}, {"char": "ラプラス・ダークネス", "rarity": "★5", "card": "作戦開始！見せろ総帥の手腕", "cycle": 18, "prob": "中", "duration": 6}, {"char": "尾丸ポルカ", "rarity": "★5", "card": "変幻自在！ポルカサーカス開演！", "cycle": 21, "prob": "中", "duration": 8}, {"char": "獅白ぼたん", "rarity": "★5", "card": "目を奪う神エイム！lion’s hunt", "cycle": 27, "prob": "高", "duration": 9}, {"char": "桃鈴ねね", "rarity": "★5", "card": "一緒に歌お！イノセントリズム", "cycle": 26, "prob": "高", "duration": 9}, {"char": "雪花ラミィ", "rarity": "★5", "card": "さびしがり屋な雪夜の令嬢", "cycle": 23, "prob": "高", "duration": 8}, {"char": "姫森ルーナ", "rarity": "★5", "card": "姫に忠誠アフタヌーン", "cycle": 29, "prob": "高", "duration": 10}, {"char": "常闇トワ", "rarity": "★5", "card": "ガチで終わらんチルい夜遊び", "cycle": 19, "prob": "高", "duration": 8}, {"char": "角巻わため", "rarity": "★5", "card": "Woolly Smile Festival", "cycle": 15, "prob": "中", "duration": 6}, {"char": "宝鐘マリン", "rarity": "★5", "card": "妖艶あふれるマリンブルー", "cycle": 23, "prob": "高", "duration": 8}, {"char": "白銀ノエル", "rarity": "★5", "card": "風薫るおっとり騎士", "cycle": 19, "prob": "中", "duration": 7}, {"char": "不知火フレア", "rarity": "★5", "card": "ハーフエルフの風渡るゴンドラ", "cycle": 16, "prob": "中", "duration": 6}, {"char": "兎田ぺこら", "rarity": "★5", "card": "愛嬌たっぷりラビットフィールド", "cycle": 30, "prob": "中", "duration": 12}, {"char": "戌神ころね", "rarity": "★5", "card": "Go！ Go！ Laughing Skater", "cycle": 17, "prob": "中", "duration": 6}, {"char": "猫又おかゆ", "rarity": "★5", "card": "宴の果てに、ナイショの戯れ", "cycle": 25, "prob": "中", "duration": 10}, {"char": "大神ミオ", "rarity": "★5", "card": "ホッととろけるnightscape", "cycle": 27, "prob": "高", "duration": 9}, {"char": "大空スバル", "rarity": "★5", "card": "クワッとじゃれ合うアヒルの午後", "cycle": 34, "prob": "高", "duration": 12}, {"char": "癒月ちょこ", "rarity": "★5", "card": "悪魔な魅惑に手玉にとられて", "cycle": 20, "prob": "中", "duration": 7}, {"char": "百鬼あやめ", "rarity": "★5", "card": "隠世でのほほん、気ままな提灯", "cycle": 29, "prob": "高", "duration": 10}, {"char": "夏色まつり", "rarity": "★5", "card": "ハジける快活チアリーダー", "cycle": 23, "prob": "高", "duration": 8}, {"char": "白上フブキ", "rarity": "★5", "card": "狐のお宮でこんこんこん", "cycle": 30, "prob": "高", "duration": 11}, {"char": "赤井はあと", "rarity": "★5", "card": "let’s freestyle おやつタイム", "cycle": 19, "prob": "中", "duration": 7}, {"char": "アキ・ローゼンタール", "rarity": "★5", "card": "艶帯びたハーフエルフ", "cycle": 21, "prob": "中", "duration": 8}, {"char": "星街すいせい", "rarity": "★5", "card": "心奪うComet Tune", "cycle": 29, "prob": "高", "duration": 10}, {"char": "さくらみこ", "rarity": "★5", "card": "サクラBloom", "cycle": 15, "prob": "中", "duration": 6}, {"char": "AZKi", "rarity": "★5", "card": "咲き誇る一途な花", "cycle": 20, "prob": "高", "duration": 7}, {"char": "ロボ子さん", "rarity": "★5", "card": "高性能なVサイン", "cycle": 18, "prob": "高", "duration": 8}, {"char": "ときのそら", "rarity": "★5", "card": "ひたむきに描く虹のうた", "cycle": 24, "prob": "中", "duration": 10}, {"char": "大空スバル", "rarity": "★5", "card": "Energeticスプラッシュ！", "cycle": 17, "prob": "中", "duration": 7}, {"char": "不知火フレア", "rarity": "★5", "card": "sparks sunset", "cycle": 33, "prob": "高", "duration": 11}, {"char": "白銀ノエル", "rarity": "★5", "card": "波まとうゆるふわKnight", "cycle": 21, "prob": "高", "duration": 7}, {"char": "角巻わため", "rarity": "★5", "card": "真夏のもふもふフロートタイム", "cycle": 35, "prob": "高", "duration": 12}, {"char": "音乃瀬奏", "rarity": "★5", "card": "潮風にのせる、笑顔のハーモニー", "cycle": 23, "prob": "中", "duration": 8}, {"char": "さくらみこ", "rarity": "★5", "card": "ビーチで弾ける、光彩ショット！", "cycle": 27, "prob": "中", "duration": 10}, {"char": "星街すいせい", "rarity": "★5", "card": "夏に一閃！水鉄砲のアルペジオ", "cycle": 23, "prob": "中", "duration": 8}],N=5;
+let lastOptimization=[];
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uniq=a=>[...new Set(a)];
+
+const MEMBER_GROUPS = [
+  {label:"hololive JP｜0期生", members:["ときのそら","ロボ子さん","さくらみこ","星街すいせい","AZKi"]},
+  {label:"hololive JP｜1期生", members:["アキ・ローゼンタール","赤井はあと","白上フブキ","夏色まつり"]},
+  {label:"hololive JP｜2期生", members:["百鬼あやめ","癒月ちょこ","大空スバル"]},
+  {label:"hololive JP｜ゲーマーズ", members:["白上フブキ","大神ミオ","猫又おかゆ","戌神ころね"]},
+  {label:"hololive JP｜3期生", members:["兎田ぺこら","不知火フレア","白銀ノエル","宝鐘マリン"]},
+  {label:"hololive JP｜4期生", members:["角巻わため","常闇トワ","姫森ルーナ"]},
+  {label:"hololive JP｜5期生", members:["雪花ラミィ","桃鈴ねね","獅白ぼたん","尾丸ポルカ"]},
+  {label:"hololive JP｜秘密結社holoX", members:["ラプラス・ダークネス","鷹嶺ルイ","博衣こより","風真いろは"]},
+  {label:"DEV_IS｜ReGLOSS", members:["一条莉々華","音乃瀬奏","儒烏風亭らでん","轟はじめ"]},
+  {label:"hololive EN｜Myth", members:["森カリオペ","小鳥遊キアラ","一伊那尓栖"]},
+  {label:"hololive EN｜Promise / Council", members:["IRyS","オーロ・クロニー","ハコス・ベールズ"]},
+  {label:"hololive EN｜Advent", members:["シオリ・ノヴェラ","古石ビジュー","ネリッサ・レイヴンクロフト","フワワ・アビスガード","モココ・アビスガード"]},
+  {label:"hololive ID｜1期生", members:["アユンダ・リス","ムーナ・ホシノヴァ","アイラニ・イオフィフティーン"]},
+  {label:"hololive ID｜2期生", members:["クレイジー・オリー","アーニャ・メルフィッサ","パヴォリア・レイネ"]},
+  {label:"hololive ID｜3期生", members:["ベスティア・ゼータ","カエラ・コヴァルスキア","こぼ・かなえる"]}
+];
+
+function groupedMemberOptions(){
+  const available=new Set(DB.map(x=>x.char));
+  const used=new Set();
+  let out='<option value="">選択</option>';
+
+  for(const g of MEMBER_GROUPS){
+    const members=g.members.filter(name=>available.has(name) && !used.has(name));
+    if(!members.length)continue;
+    out+=`<optgroup label="${esc(g.label)}">`;
+    for(const name of members){
+      out+=`<option value="${esc(name)}">${esc(name)}</option>`;
+      used.add(name);
+    }
+    out+='</optgroup>';
+  }
+
+  const remaining=[...available].filter(name=>!used.has(name)).sort((a,b)=>a.localeCompare(b,"ja"));
+  if(remaining.length){
+    out+='<optgroup label="その他">';
+    for(const name of remaining) out+=`<option value="${esc(name)}">${esc(name)}</option>`;
+    out+='</optgroup>';
+  }
+  return out;
+}
+
+
+function buildOptLimits(){
+ const root=document.getElementById("optLimits");
+ if(!root)return;
+ root.innerHTML="";
+ for(let i=0;i<N;i++){
+  const d=document.createElement("div");
+  d.className="card";
+  d.innerHTML=`<h3>${i+1}枠目</h3>
+    <label>そのホロメンの最大枚数<input id="optMax${i}" type="number" min="0" step="1" value="2"></label>`;
+  root.appendChild(d);
+ }
+}
+function build(){
+ dbCount.textContent=`★5カード ${DB.length}枚 / ${uniq(DB.map(x=>x.char)).length}人`;
+ members.innerHTML="";
+ for(let i=0;i<N;i++){const d=document.createElement("div");d.className="card";d.innerHTML=`
+ <h3>${i+1}枠目 ${i===0?'<span class="small">←最優先</span>':''}</h3>
+ <label>キャラ名<select id="char${i}" onchange="refreshCards(${i})"></select></label>
+ <label>レア度<input value="★5" disabled></label>
+ <label>カード名<select id="card${i}" onchange="applyCard(${i})"></select></label>
+ <div class="row2"><label>凸数<input id="limit${i}" type="number" value="0" min="0" max="5"></label>
+ <label>確率UP 合計％<input id="probUp${i}" type="number" value="0" min="0" step="0.1"></label></div>
+ <label>頻度UP ボード枚数<input id="nodes${i}" type="number" value="0" min="0" step="1"></label>
+ <div class="row2"><label>基礎周期（秒）<input class="auto" id="cycle${i}" type="number" min=".1" step=".01"></label>
+ <label>持続時間（秒）<input class="auto" id="duration${i}" type="number" min=".1" step=".01"></label></div>
+ <label>発動確率区分<select class="auto" id="prob${i}"><option>低</option><option>中</option><option>高</option></select></label>`;
+ members.appendChild(d);
+ const cs=document.getElementById("char"+i);
+ cs.innerHTML=groupedMemberOptions();
+ refreshCards(i);}
+}
+function refreshCards(i){
+ const c=document.getElementById("char"+i).value,s=document.getElementById("card"+i),list=DB.filter(x=>x.char===c);
+ s.innerHTML=list.map(x=>`<option value="${DB.indexOf(x)}">${esc(x.card)}</option>`).join("");
+ if(list.length)applyCard(i);else{cycleEl(i).value="";durationEl(i).value="";}
+}
+const cycleEl=i=>document.getElementById("cycle"+i),durationEl=i=>document.getElementById("duration"+i);
+function applyCard(i){const v=document.getElementById("card"+i).value;if(v==="")return;const x=DB[Number(v)];if(!x)return;cycleEl(i).value=x.cycle;durationEl(i).value=x.duration;document.getElementById("prob"+i).value=x.prob;}
+function choose(i,char,card,nodes=0){document.getElementById("char"+i).value=char;refreshCards(i);const idx=DB.findIndex(x=>x.char===char&&x.card===card);if(idx>=0){document.getElementById("card"+i).value=idx;applyCard(i)}document.getElementById("nodes"+i).value=nodes;}
+function loadExample(){
+ choose(0,"姫森ルーナ","姫に忠誠アフタヌーン");
+ choose(1,"百鬼あやめ","隠世でのほほん、気ままな提灯",2);
+ choose(2,"角巻わため","Woolly Smile Festival");
+ choose(3,"猫又おかゆ","宴の果てに、ナイショの戯れ");
+ choose(4,"大空スバル","Energeticスプラッシュ！");
+ render();
+}
+function getMembers(){
+ const per=Number(perNode.value||4)/100,a=[];
+ for(let i=0;i<N;i++){const base=Number(cycleEl(i).value),dur=Number(durationEl(i).value);if(!base||!dur)continue;
+ const nodes=Number(document.getElementById("nodes"+i).value||0),cs=document.getElementById("char"+i),card=document.getElementById("card"+i);
+ a.push({idx:i,char:cs.value,card:card.options[card.selectedIndex]?.text||"",base,duration:dur,nodes,prob:document.getElementById("prob"+i).value,probUp:Number(document.getElementById("probUp"+i).value||0),cycle:base/(1+per*nodes)});}
+ return a;
+}
+function sim(ms,len,st){const ins=[];ms.forEach(m=>{for(let t=m.cycle;t<=len+1e-9;t+=m.cycle)ins.push({time:t,end:t+m.duration,m,vis:[],hid:[]})});
+ for(let t=0;t<len;t+=st){const t2=Math.min(len,t+st),act=ins.filter(x=>x.time<=t+1e-9&&x.end>t+1e-9);if(!act.length)continue;act.sort((a,b)=>a.m.idx-b.m.idx||a.time-b.time);const w=act[0];act.forEach(x=>{const ar=x===w?x.vis:x.hid,last=ar[ar.length-1];if(last&&Math.abs(last[1]-t)<1e-6)last[1]=t2;else ar.push([t,t2])});}return ins;}
+function merge(a){a=[...a].sort((x,y)=>x[0]-y[0]);const o=[];for(const s of a){if(!o.length||s[0]>o[o.length-1][1]+1e-6)o.push([...s]);else o[o.length-1][1]=Math.max(o[o.length-1][1],s[1])}return o}
+const sum=a=>a.reduce((z,s)=>z+s[1]-s[0],0);
+function complementSegments(active,len){
+ const a=merge(active).filter(s=>s[1]>0&&s[0]<len).map(s=>[Math.max(0,s[0]),Math.min(len,s[1])]);
+ const gaps=[]; let cur=0;
+ for(const s of a){
+   if(s[0]>cur+1e-6) gaps.push([cur,s[0]]);
+   cur=Math.max(cur,s[1]);
+ }
+ if(cur<len-1e-6) gaps.push([cur,len]);
+ return gaps;
+}
+
+function render(){
+ const ms=getMembers(),len=Number(songLen.value||120),st=Math.max(.01,Number(step.value||.05)),ins=sim(ms,len,st);
+ const pm=ms.map(m=>{const q=ins.filter(x=>x.m.idx===m.idx),vis=merge(q.flatMap(x=>x.vis)),hid=merge(q.flatMap(x=>x.hid));return{...m,vis,hid,vt:sum(vis),ht:sum(hid)}});
+ const activeSegs=merge(pm.flatMap(x=>x.vis));
+ const active=sum(activeSegs),hidden=pm.reduce((a,x)=>a+x.ht,0),nominal=ins.reduce((a,x)=>a+Math.max(0,Math.min(len,x.end)-x.time),0);
+ const gaps=complementSegments(activeSegs,len),gapTotal=sum(gaps),longestGap=gaps.length?Math.max(...gaps.map(s=>s[1]-s[0])):0;
+ summary.innerHTML=`<div class="metric">有効時間<b>${active.toFixed(1)}秒</b></div><div class="metric">無発動時間<b>${gapTotal.toFixed(1)}秒</b></div><div class="metric">最長無発動<b>${longestGap.toFixed(1)}秒</b></div><div class="metric">重複ロス率<b>${(nominal?hidden/nominal*100:0).toFixed(1)}%</b></div>`;
+ let ticks="",ts=len<=90?10:len<=180?20:30;for(let t=0;t<=len;t+=ts)ticks+=`<span class="tick" style="left:${t/len*100}%">${t}s</span>`;
+ const gapBg=gaps.map(g=>`<div class="gap" style="left:${g[0]/len*100}%;width:${(g[1]-g[0])/len*100}%"></div>${(g[1]-g[0])>=1?`<span class="gap-label" style="left:${g[0]/len*100}%">${(g[1]-g[0]).toFixed(1)}s</span>`:""}`).join("");
+ timeline.innerHTML=`<div class="axis">${ticks}</div>`+pm.map(m=>{let s=gapBg+m.vis.map(x=>`<div class="seg visible" style="left:${x[0]/len*100}%;width:${(x[1]-x[0])/len*100}%"></div>`).join("")+m.hid.map(x=>`<div class="seg hidden" style="left:${x[0]/len*100}%;width:${(x[1]-x[0])/len*100}%"></div>`).join("");for(let t=m.cycle;t<=len+1e-9;t+=m.cycle)s+=`<div class="trigger" style="left:${t/len*100}%"></div>`;return`<div class="trow"><div class="tlabel">${m.idx+1}. ${esc(m.char)}<br><span class="small">${esc(m.card)}</span></div><div class="track">${s}</div></div>`}).join("");
+ result.innerHTML=pm.map(m=>`<tr><td>${m.idx+1}</td><td>${esc(m.char)} / ${esc(m.card)}</td><td>${m.base.toFixed(2)}s</td><td>${m.nodes}枚</td><td>${m.cycle.toFixed(2)}s</td><td>${m.prob}</td><td>+${m.probUp.toFixed(1)}%</td><td>${m.duration.toFixed(2)}s</td><td>${m.vt.toFixed(2)}s</td><td>${m.ht.toFixed(2)}s</td></tr>`).join("");
+}
+
+function evaluateDistribution(baseMembers, allocation, len, st){
+ const per=Number(perNode.value||4)/100;
+ const ms=baseMembers.map((m,k)=>({...m,nodes:allocation[k],cycle:m.base/(1+per*allocation[k])}));
+ const ins=sim(ms,len,st);
+ const pm=ms.map(m=>{
+   const q=ins.filter(x=>x.m.idx===m.idx),vis=merge(q.flatMap(x=>x.vis)),hid=merge(q.flatMap(x=>x.hid));
+   return {...m,vis,hid,vt:sum(vis),ht:sum(hid)};
+ });
+ const activeSegs=merge(pm.flatMap(x=>x.vis));
+ const active=sum(activeSegs);
+ const gaps=complementSegments(activeSegs,len);
+ const gapTotal=sum(gaps);
+ const longestGap=gaps.length?Math.max(...gaps.map(s=>s[1]-s[0])):0;
+ const hidden=pm.reduce((a,x)=>a+x.ht,0);
+
+ // Relative confidence only: exact internal trigger rates are unknown.
+ const probWeight={高:3,中:2,低:1};
+ const probPriority=pm.reduce((acc,x)=>acc + x.vt*(probWeight[x.prob]||1),0);
+
+ return {allocation,total:allocation.reduce((a,b)=>a+b,0),gapTotal,longestGap,hidden,active,probPriority};
+}
+
+function optimizeBoards(){
+ const base=getMembers();
+ if(base.length!==5){
+   optSummary.textContent="5枠すべてカードを設定してから最適化してください。";
+   comparePanel.style.display="none";
+   return;
+ }
+ const len=Number(songLen.value||120),st=Math.max(.01,Number(step.value||.05));
+ const budget=Math.max(0,Math.floor(Number(optBudget.value||0)));
+ const maxs=[0,1,2,3,4].map(i=>Math.max(0,Math.floor(Number(document.getElementById("optMax"+i).value||0))));
+ const metric=optMetric.value;
+ const topN=Math.max(3,Math.min(100,Math.floor(Number(optTopN.value||10))));
+
+ const currentAllocation=base.map(m=>m.nodes);
+ const currentEval=evaluateDistribution(base,currentAllocation,len,st);
+
+ const combos=[]; let checked=0;
+ for(let a=0;a<=maxs[0];a++)
+  for(let b=0;b<=maxs[1];b++)
+   for(let c=0;c<=maxs[2];c++)
+    for(let d=0;d<=maxs[3];d++)
+     for(let e=0;e<=maxs[4];e++){
+      const allocation=[a,b,c,d,e],total=a+b+c+d+e;
+      if(total>budget)continue;
+      checked++;
+      combos.push(evaluateDistribution(base,allocation,len,st));
+     }
+
+ combos.sort((x,y)=>{
+   if(metric==="probPriority"){
+     // Larger weighted visible time is better.
+     const p=y.probPriority-x.probPriority;
+     if(Math.abs(p)>1e-9)return p;
+     if(Math.abs(x.gapTotal-y.gapTotal)>1e-9)return x.gapTotal-y.gapTotal;
+     if(Math.abs(x.hidden-y.hidden)>1e-9)return x.hidden-y.hidden;
+     return x.total-y.total;
+   }
+
+   let p=x[metric]-y[metric];
+   if(Math.abs(p)>1e-9)return p;
+   if(metric!=="gapTotal" && Math.abs(x.gapTotal-y.gapTotal)>1e-9)return x.gapTotal-y.gapTotal;
+   if(metric!=="longestGap" && Math.abs(x.longestGap-y.longestGap)>1e-9)return x.longestGap-y.longestGap;
+   if(metric!=="hidden" && Math.abs(x.hidden-y.hidden)>1e-9)return x.hidden-y.hidden;
+   return x.total-y.total;
+ });
+
+ lastOptimization=combos;
+ const names=base.map(x=>x.char),best=combos[0];
+
+ optSummary.innerHTML=`総当たり <b>${checked}</b> 通り。1位：<span class="pill">${names.map((n,i)=>`${n} ${best.allocation[i]}枚`).join(" / ")}</span>`;
+
+ const deltaClass=(value,lowerIsBetter=true)=>{
+   if(Math.abs(value)<1e-9)return "delta-flat";
+   const good=lowerIsBetter ? value<0 : value>0;
+   return good?"delta-good":"delta-bad";
+ };
+ const deltaText=(value)=>{
+   if(Math.abs(value)<1e-9)return "±0.00s";
+   return `${value>0?"+":""}${value.toFixed(2)}s`;
+ };
+
+ const dGap=best.gapTotal-currentEval.gapTotal;
+ const dLongest=best.longestGap-currentEval.longestGap;
+ const dHidden=best.hidden-currentEval.hidden;
+ const dActive=best.active-currentEval.active;
+
+ comparePanel.style.display="grid";
+ compareCurrent.innerHTML=`
+   <div>配分：${names.map((n,i)=>`${n} ${currentAllocation[i]}枚`).join("<br>")}</div>
+   <hr style="border-color:#2c3953">
+   <div>無発動時間：<b>${currentEval.gapTotal.toFixed(2)}s</b></div>
+   <div>最長空白：<b>${currentEval.longestGap.toFixed(2)}s</b></div>
+   <div>重複ロス：<b>${currentEval.hidden.toFixed(2)}s</b></div>
+   <div>有効時間：<b>${currentEval.active.toFixed(2)}s</b></div>`;
+
+ compareBest.innerHTML=`
+   <div>配分：${names.map((n,i)=>`${n} ${best.allocation[i]}枚`).join("<br>")}</div>
+   <hr style="border-color:#2c3953">
+   <div>無発動時間：<b>${best.gapTotal.toFixed(2)}s</b> <span class="${deltaClass(dGap,true)}">${deltaText(dGap)}</span></div>
+   <div>最長空白：<b>${best.longestGap.toFixed(2)}s</b> <span class="${deltaClass(dLongest,true)}">${deltaText(dLongest)}</span></div>
+   <div>重複ロス：<b>${best.hidden.toFixed(2)}s</b> <span class="${deltaClass(dHidden,true)}">${deltaText(dHidden)}</span></div>
+   <div>有効時間：<b>${best.active.toFixed(2)}s</b> <span class="${deltaClass(dActive,false)}">${deltaText(dActive)}</span></div>`;
+
+ optResult.innerHTML=combos.slice(0,topN).map((x,idx)=>`
+ <tr class="${idx===0?"opt-best":""}">
+ <td>${idx+1}</td>
+ <td>${names.map((n,i)=>`${n} ${x.allocation[i]}枚`).join("<br>")}</td>
+ <td>${x.total}</td>
+ <td>${x.gapTotal.toFixed(2)}s</td>
+ <td>${x.longestGap.toFixed(2)}s</td>
+ <td>${x.hidden.toFixed(2)}s</td>
+ <td>${x.active.toFixed(2)}s</td><td>${x.probPriority.toFixed(2)}</td>
+ </tr>`).join("");
+}
+
+function applyBestOptimization(){
+  if(!lastOptimization.length){
+    optimizeBoards();
+    if(!lastOptimization.length)return;
+  }
+
+  const best=lastOptimization[0];
+  const changed=[];
+
+  for(let i=0;i<N;i++){
+    const el=document.getElementById("nodes"+i) || document.getElementById("freqNodes"+i);
+    if(!el)continue;
+
+    const before=Number(el.value||0);
+    const after=Number(best.allocation[i]||0);
+    el.value=after;
+
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+    el.dispatchEvent(new Event("change",{bubbles:true}));
+
+    if(before!==after){
+      const charEl=document.getElementById("char"+i);
+      const name=charEl?.value || `${i+1}枠目`;
+      changed.push(`${name} ${before}→${after}枚`);
+    }
+  }
+
+  if(typeof render==="function")render();
+
+  const msg=changed.length
+    ? `1位案を反映しました：${changed.join(" / ")}`
+    : "現在の配分がすでに1位案と同じです。";
+
+  const s=document.getElementById("optSummary");
+  if(s) s.innerHTML=`<b style="color:#86efac">${msg}</b>`;
+}
+
+build();buildOptLimits();loadExample();
+</script>
+<div class="public-footer" id="feedback">
+  <b>データ・挙動の報告について</b><br>
+  <div style="margin:10px 0 12px">
+    <button class="report-btn" onclick="window.open('https://github.com/r-asobi/holodori-skill-cycle-beta/issues/new','_blank')">GitHub Issuesで報告</button>
+  </div>
+
+  カード名／表示値／実際の挙動／再現できる条件が分かる形で、上の「GitHub Issuesで報告」から送ってください。
+  β版のため、報告内容を確認しながら随時修正する想定です。<br><br>
+  <b>免責：</b> 非公式のファンメイドツールです。ゲーム運営・権利者とは関係ありません。
+  ゲーム内仕様変更により結果が一致しなくなる可能性があります。
+</div>
+</body></html>
